@@ -1,6 +1,7 @@
 import 'server-only'
 import Database from 'better-sqlite3'
 import path from 'path'
+import { nanoid } from 'nanoid'
 import type { Roadmap, Level, RoadmapWithLevels } from './types'
 
 const db = new Database(path.join(process.cwd(), 'data.db'))
@@ -31,7 +32,7 @@ export function getAllRoadmaps(): (Roadmap & { total_levels: number; completed_l
   return db.prepare(`
     SELECT r.*,
       COUNT(l.id) AS total_levels,
-      SUM(l.is_completed) AS completed_levels
+      COALESCE(SUM(l.is_completed), 0) AS completed_levels
     FROM roadmaps r
     LEFT JOIN levels l ON l.roadmap_id = r.id
     GROUP BY r.id
@@ -77,7 +78,26 @@ export function saveLevelSummary(levelId: string, summary: string): void {
   db.prepare('UPDATE levels SET summary = ? WHERE id = ?').run(summary, levelId)
 }
 
-export function completeLevel(levelId: string): void {
+export const saveRoadmapWithLevels = db.transaction((data: {
+  roadmapId: string
+  title: string
+  pdfFilename: string
+  levels: { title: string; description: string }[]
+}): void => {
+  createRoadmap({ id: data.roadmapId, title: data.title, pdf_filename: data.pdfFilename })
+  for (let i = 0; i < data.levels.length; i++) {
+    createLevel({
+      id: nanoid(),
+      roadmap_id: data.roadmapId,
+      order_index: i,
+      title: data.levels[i].title,
+      description: data.levels[i].description,
+      is_unlocked: i === 0 ? 1 : 0,
+    })
+  }
+})
+
+export const completeLevel = db.transaction((levelId: string): void => {
   const level = getLevelById(levelId)
   if (!level) return
 
@@ -91,4 +111,4 @@ export function completeLevel(levelId: string): void {
   if (next) {
     db.prepare('UPDATE levels SET is_unlocked = 1 WHERE id = ?').run(next.id)
   }
-}
+})

@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid'
 import { parsePdf, truncateForLlm } from '@/lib/pdf'
 import { groq, MODEL, ROADMAP_PROMPT } from '@/lib/groq'
-import { createRoadmap, createLevel } from '@/lib/db'
+import { saveRoadmapWithLevels } from '@/lib/db'
 
 export async function POST(request: Request) {
   const formData = await request.formData()
@@ -35,21 +35,27 @@ export async function POST(request: Request) {
     return Response.json({ error: 'LLM tidak menghasilkan roadmap valid' }, { status: 500 })
   }
 
+  if (!Array.isArray(levels) || levels.length === 0) {
+    return Response.json({ error: 'LLM tidak menghasilkan roadmap valid' }, { status: 500 })
+  }
+
+  const validLevels = levels.filter(
+    (l) => typeof l.title === 'string' && l.title.trim() && typeof l.description === 'string'
+  )
+
+  if (validLevels.length === 0) {
+    return Response.json({ error: 'LLM tidak menghasilkan level yang valid' }, { status: 500 })
+  }
+
   const roadmapId = nanoid()
   const title = file.name.replace(/\.pdf$/i, '')
 
-  createRoadmap({ id: roadmapId, title, pdf_filename: file.name })
-
-  for (let i = 0; i < levels.length; i++) {
-    createLevel({
-      id: nanoid(),
-      roadmap_id: roadmapId,
-      order_index: i,
-      title: levels[i].title,
-      description: levels[i].description,
-      is_unlocked: i === 0 ? 1 : 0,
-    })
-  }
+  saveRoadmapWithLevels({
+    roadmapId,
+    title,
+    pdfFilename: file.name,
+    levels: validLevels,
+  })
 
   return Response.json({ id: roadmapId })
 }

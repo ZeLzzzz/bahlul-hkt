@@ -32,15 +32,19 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const readableStream = new ReadableStream({
     async start(controller) {
-      for await (const chunk of stream) {
-        const text = chunk.choices[0]?.delta?.content ?? ''
-        if (text) {
-          fullText += text
-          controller.enqueue(new TextEncoder().encode(text))
+      try {
+        for await (const chunk of stream) {
+          const text = chunk.choices[0]?.delta?.content ?? ''
+          if (text) {
+            fullText += text
+            controller.enqueue(new TextEncoder().encode(text))
+          }
         }
+        if (fullText) saveLevelSummary(levelId, fullText)
+        controller.close()
+      } catch (err) {
+        controller.error(err)
       }
-      saveLevelSummary(levelId, fullText)
-      controller.close()
     },
   })
 
