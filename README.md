@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# bahlullearner
 
-## Getting Started
+Platform pembelajaran yang mengubah PDF menjadi roadmap interaktif. Upload dokumen, dapatkan jalur belajar terstruktur, dan pelajari setiap level dengan ringkasan dari AI.
 
-First, run the development server:
+## Cara Kerja
+
+1. **Upload PDF** — dokumen apapun: buku teks, modul kuliah, artikel teknis
+2. **Roadmap di-generate** — LLM menganalisis konten dan membuat 5–10 level belajar yang progresif
+3. **Pelajari per level** — klik level untuk membaca ringkasan yang di-stream langsung dari AI
+4. **Tandai selesai** — konfirmasi pemahaman untuk membuka level berikutnya
+
+## Tech Stack
+
+- **Framework:** Next.js 16 + React 19
+- **Styling:** Tailwind CSS 4
+- **Database:** SQLite via better-sqlite3
+- **LLM:** Groq API (`openai/gpt-oss-20b`)
+- **PDF Parser:** unpdf
+- **Icons:** Heroicons
+
+## Setup
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Buat file `.env.local`
+
+```env
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+Dapatkan API key di [console.groq.com](https://console.groq.com).
+
+### 3. Jalankan
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Struktur Project
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+app/
+  page.tsx                          # Halaman home — daftar roadmap
+  roadmap/[id]/page.tsx             # Halaman roadmap — highway view
+  api/
+    roadmap/create/route.ts         # POST: upload PDF → generate roadmap
+    roadmap/[id]/route.ts           # GET: fetch roadmap + levels
+    roadmap/[id]/level/[levelId]/
+      summary/route.ts              # POST: stream ringkasan level
+      complete/route.ts             # POST: tandai level selesai
+lib/
+  db.ts                             # Database layer (SQLite)
+  groq.ts                           # Groq client + prompt templates
+  pdf.ts                            # PDF parsing
+  types.ts                          # TypeScript interfaces
+components/
+  RoadmapCard.tsx                   # Card roadmap di home
+  UploadButton.tsx                  # Tombol + trigger modal upload
+  UploadModal.tsx                   # Modal upload PDF
+  roadmap/
+    RoadmapView.tsx                 # Container utama highway + modal
+    RoadmapHighway.tsx              # SVG highway dengan level nodes
+    LevelNode.tsx                   # Satu node level (selesai/aktif/terkunci)
+    LevelModal.tsx                  # Modal ringkasan + tombol konfirmasi
+```
 
-## Learn More
+## Fitur
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Multi-roadmap: setiap PDF menjadi roadmap tersendiri
+- Streaming: ringkasan ditampilkan karakter per karakter saat di-generate
+- Caching: ringkasan yang sudah di-generate disimpan, tidak perlu request ulang
+- Progress tracking: level selesai hijau, terkunci abu-abu
+- Banner selesai saat semua level sudah dikerjakan
