@@ -13,26 +13,45 @@ export default function UploadModal({ onClose }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const router = useRouter()
+
+  function handleClose() {
+    abortRef.current?.abort()
+    onClose()
+  }
 
   async function handleSubmit() {
     if (!file) return
     setLoading(true)
     setError(null)
 
-    const formData = new FormData()
-    formData.append('pdf', file)
+    const controller = new AbortController()
+    abortRef.current = controller
 
-    const res = await fetch('/api/roadmap/create', { method: 'POST', body: formData })
-    const data = await res.json()
+    try {
+      const formData = new FormData()
+      formData.append('pdf', file)
 
-    if (!res.ok) {
-      setError(data.error ?? 'Terjadi kesalahan')
+      const res = await fetch('/api/roadmap/create', {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error ?? 'Terjadi kesalahan')
+        setLoading(false)
+        return
+      }
+
+      router.push(`/roadmap/${data.id}`)
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      setError('Gagal terhubung ke server')
       setLoading(false)
-      return
     }
-
-    router.push(`/roadmap/${data.id}`)
   }
 
   return (
@@ -40,7 +59,7 @@ export default function UploadModal({ onClose }: Props) {
       <div className="bg-slate-800 rounded-2xl border border-slate-700 w-full max-w-md p-6">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-base font-semibold text-slate-100">Upload PDF</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200">
+          <button onClick={handleClose} className="text-slate-400 hover:text-slate-200">
             <XMarkIcon className="w-5 h-5" />
           </button>
         </div>
