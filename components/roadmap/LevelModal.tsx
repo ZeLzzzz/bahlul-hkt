@@ -15,17 +15,33 @@ export default function LevelModal({ level, roadmapId, onComplete, onClose }: Pr
   const [summary, setSummary] = useState('')
   const [streaming, setStreaming] = useState(true)
   const [completing, setCompleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setSummary('')
     setStreaming(true)
+    setError(null)
 
-    fetch(`/api/roadmap/${roadmapId}/level/${level.id}/summary`, { method: 'POST' })
+    const controller = new AbortController()
+
+    fetch(`/api/roadmap/${roadmapId}/level/${level.id}/summary`, {
+      method: 'POST',
+      signal: controller.signal,
+    })
       .then(async (res) => {
+        if (!res.ok) {
+          setError('Gagal memuat ringkasan')
+          setStreaming(false)
+          return
+        }
+
         const reader = res.body?.getReader()
         const decoder = new TextDecoder()
-        if (!reader) return
+        if (!reader) {
+          setStreaming(false)
+          return
+        }
 
         while (true) {
           const { done, value } = await reader.read()
@@ -35,15 +51,35 @@ export default function LevelModal({ level, roadmapId, onComplete, onClose }: Pr
             bodyRef.current.scrollTop = bodyRef.current.scrollHeight
           }
         }
+        // flush remaining buffered bytes
+        const remaining = decoder.decode()
+        if (remaining) setSummary((prev) => prev + remaining)
         setStreaming(false)
       })
-      .catch(() => setStreaming(false))
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          setError('Gagal memuat ringkasan')
+          setStreaming(false)
+        }
+      })
+
+    return () => controller.abort()
   }, [level.id, roadmapId])
 
   async function handleComplete() {
     setCompleting(true)
-    await fetch(`/api/roadmap/${roadmapId}/level/${level.id}/complete`, { method: 'POST' })
-    onComplete(level.id)
+    try {
+      const res = await fetch(`/api/roadmap/${roadmapId}/level/${level.id}/complete`, { method: 'POST' })
+      if (!res.ok) {
+        setError('Gagal menyimpan progress')
+        setCompleting(false)
+        return
+      }
+      onComplete(level.id)
+    } catch {
+      setError('Gagal menyimpan progress')
+      setCompleting(false)
+    }
   }
 
   const alreadyCompleted = level.is_completed === 1
@@ -67,9 +103,15 @@ export default function LevelModal({ level, roadmapId, onComplete, onClose }: Pr
           ref={bodyRef}
           className="flex-1 overflow-y-auto p-5 text-sm text-slate-300 leading-relaxed whitespace-pre-wrap"
         >
-          {summary}
-          {streaming && (
-            <span className="inline-block w-0.5 h-4 bg-indigo-400 animate-pulse ml-0.5 align-middle" />
+          {error ? (
+            <p className="text-red-400">{error}</p>
+          ) : (
+            <>
+              {summary}
+              {streaming && (
+                <span className="inline-block w-0.5 h-4 bg-indigo-400 animate-pulse ml-0.5 align-middle" />
+              )}
+            </>
           )}
         </div>
 
@@ -82,7 +124,7 @@ export default function LevelModal({ level, roadmapId, onComplete, onClose }: Pr
           ) : (
             <button
               onClick={handleComplete}
-              disabled={streaming || completing}
+              disabled={streaming || completing || !!error}
               className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold py-2.5 rounded-xl transition-colors"
             >
               {completing ? 'Menyimpan...' : 'Saya Mengerti — Lanjut'}

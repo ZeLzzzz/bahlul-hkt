@@ -7,5 +7,5 @@ export async function parsePdf(buffer: ArrayBuffer): Promise<string> {
 }
 
 export function truncateForLlm(text: string, maxChars = 8000): string {
-  return text.slice(0, maxChars)
+  return Array.from(text).slice(0, maxChars).join('')
 }

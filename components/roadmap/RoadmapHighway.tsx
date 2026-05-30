@@ -30,7 +30,7 @@ export default function RoadmapHighway({ levels, onLevelClick }: Props) {
                   x1="4" y1="0" x2="4" y2="32"
                   stroke={connectorColor}
                   strokeWidth="3"
-                  strokeDasharray={isDashed ? '5 4' : 'none'}
+                  strokeDasharray={isDashed ? '5 4' : undefined}
                 />
               </svg>
             )}

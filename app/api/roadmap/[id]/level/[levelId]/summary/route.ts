@@ -10,6 +10,10 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
     return Response.json({ error: 'Level tidak ditemukan' }, { status: 404 })
   }
 
+  if (!level.is_unlocked) {
+    return Response.json({ error: 'Level belum terbuka' }, { status: 403 })
+  }
+
   if (level.summary) {
     return new Response(level.summary, {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -17,8 +21,8 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 
   const prompt = SUMMARY_PROMPT
-    .replace('{level_title}', level.title)
-    .replace('{level_description}', level.description)
+    .replace(/\{level_title\}/g, level.title)
+    .replace(/\{level_description\}/g, level.description)
 
   const stream = await groq.chat.completions.create({
     model: MODEL,

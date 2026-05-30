@@ -11,11 +11,15 @@ export async function POST(request: Request) {
     return Response.json({ error: 'File PDF diperlukan' }, { status: 400 })
   }
 
+  if (file.size > 20 * 1024 * 1024) {
+    return Response.json({ error: 'File terlalu besar (maksimum 20MB)' }, { status: 413 })
+  }
+
   const buffer = await file.arrayBuffer()
   const rawText = await parsePdf(buffer)
   const pdfText = truncateForLlm(rawText)
 
-  const prompt = ROADMAP_PROMPT.replace('{pdf_text}', pdfText)
+  const prompt = ROADMAP_PROMPT.replace(/\{pdf_text\}/g, pdfText)
 
   const completion = await groq.chat.completions.create({
     model: MODEL,
@@ -28,9 +32,10 @@ export async function POST(request: Request) {
 
   let levels: { title: string; description: string }[]
   try {
-    const match = raw.match(/\[[\s\S]*\]/)
-    if (!match) throw new Error('No JSON array found')
-    levels = JSON.parse(match[0])
+    const start = raw.indexOf('[')
+    const end = raw.lastIndexOf(']')
+    if (start === -1 || end === -1 || end <= start) throw new Error('No JSON array found')
+    levels = JSON.parse(raw.slice(start, end + 1))
   } catch {
     return Response.json({ error: 'LLM tidak menghasilkan roadmap valid' }, { status: 500 })
   }

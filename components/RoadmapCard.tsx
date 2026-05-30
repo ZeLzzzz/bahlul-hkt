@@ -6,7 +6,6 @@ import { DocumentTextIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 interface Props {
   id: string
   title: string
-  pdf_filename: string
   total_levels: number
   completed_levels: number
   created_at: number

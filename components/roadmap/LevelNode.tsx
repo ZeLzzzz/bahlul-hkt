@@ -14,7 +14,7 @@ export default function LevelNode({ level, onClick }: Props) {
   const isLocked = !isUnlocked
 
   function handleClick() {
-    if (!isLocked) onClick(level)
+    onClick(level)
   }
 
   return (

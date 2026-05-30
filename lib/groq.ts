@@ -1,4 +1,9 @@
 import 'server-only'
+
+if (!process.env.GROQ_API_KEY) {
+  throw new Error('GROQ_API_KEY environment variable is required')
+}
+
 import Groq from 'groq-sdk'
 
 export const groq = new Groq({
